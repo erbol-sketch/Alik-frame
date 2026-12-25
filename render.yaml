@@ -6,7 +6,7 @@ services:
     name: alik-frame
     runtime: node
     plan: free
-    region: frankfurt
+    region: ohio
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /login
