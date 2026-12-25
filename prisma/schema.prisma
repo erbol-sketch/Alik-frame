@@ -1,0 +1,300 @@
+// Alik Frame Academy — database schema
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  // Only needed for `prisma migrate dev` with `prisma dev`; optional elsewhere
+  // shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+}
+
+enum TokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
+/// PENDING  — ученик сообщил об оплате, ждёт подтверждения владельца
+/// ACTIVE   — покупка подтверждена, доступ к курсу открыт
+/// REVOKED  — доступ отозван владельцем
+enum EnrollmentStatus {
+  PENDING
+  ACTIVE
+  REVOKED
+}
+
+/// Индивидуальное правило для конкретного урока и ученика.
+/// ALLOW — открыть урок даже без покупки курса, DENY — закрыть урок даже при покупке.
+enum LessonAccessMode {
+  ALLOW
+  DENY
+}
+
+enum LogLevel {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum ActivityType {
+  REGISTER
+  LOGIN_SUCCESS
+  LOGIN_FAILED
+  LOGIN_BLOCKED_USER
+  LOGIN_RATE_LIMITED
+  LOGOUT
+  SESSION_REVOKED
+  SESSION_LIMIT_EVICTED
+  EMAIL_VERIFIED
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_RESET_COMPLETED
+  PASSWORD_CHANGED
+  PROFILE_UPDATED
+  PURCHASE_REQUESTED
+  PURCHASE_CONFIRMED
+  ACCESS_GRANTED
+  ACCESS_REVOKED
+  LESSON_ACCESS_RULE_SET
+  LESSON_ACCESS_RULE_REMOVED
+  LESSON_OPENED
+  LESSON_UNLOCKED
+  LESSON_PASSWORD_FAILED
+  LESSON_PASSWORD_LOCKED
+  USER_BLOCKED
+  USER_UNBLOCKED
+  USER_DELETED
+  COURSE_CREATED
+  COURSE_UPDATED
+  COURSE_DELETED
+  LESSON_CREATED
+  LESSON_UPDATED
+  LESSON_DELETED
+  LESSON_PASSWORD_CHANGED
+  LESSON_VIDEO_UPLOADED
+  SETTINGS_UPDATED
+  SUSPICIOUS_ACTIVITY
+}
+
+model User {
+  id              String     @id @default(cuid())
+  firstName       String
+  lastName        String
+  email           String     @unique
+  passwordHash    String
+  role            Role       @default(USER)
+  status          UserStatus @default(ACTIVE)
+  blockedReason   String?
+  blockedAt       DateTime?
+  emailVerifiedAt DateTime?
+  /// Персональный лимит одновременных сессий (null — использовать общий из настроек)
+  maxSessions     Int?
+  lastActiveAt    DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  sessions      Session[]
+  tokens        AuthToken[]
+  enrollments   Enrollment[]      @relation("EnrollmentUser")
+  confirmed     Enrollment[]      @relation("EnrollmentConfirmedBy")
+  lessonRules   LessonAccess[]
+  lessonUnlocks LessonUnlock[]
+  progress      LessonProgress[]
+  actions       ActivityLog[]     @relation("LogActor")
+  targetedBy    ActivityLog[]     @relation("LogTarget")
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Session {
+  id         String    @id @default(cuid())
+  /// SHA-256 от токена из cookie. Сам токен в базе не хранится.
+  tokenHash  String    @unique
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  @@index([userId, revokedAt])
+}
+
+model AuthToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  type      TokenType
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, type])
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  subtitle    String?
+  description String
+  coverKey    String?
+  priceCents  Int      @default(0)
+  currency    String   @default("KZT")
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lessons     Lesson[]
+  enrollments Enrollment[]
+}
+
+model Lesson {
+  id              String   @id @default(cuid())
+  courseId        String
+  course          Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  position        Int
+  title           String
+  description     String   @default("")
+  durationSec     Int      @default(0)
+  coverKey        String?
+  /// Ключ видео в приватном хранилище. Никогда не отдаётся клиенту.
+  videoKey        String?
+  videoMime       String?
+  videoSize       BigInt?
+  /// Argon2-хеш пароля урока. null — урок открывается без пароля.
+  passwordHash    String?
+  /// Увеличивается при смене пароля — все прежние разблокировки становятся недействительными.
+  passwordVersion Int      @default(1)
+  /// false — урок закрыт владельцем для всех учеников
+  isOpen          Boolean  @default(true)
+  /// true — урок доступен любому подтверждённому пользователю без покупки (пробный)
+  isFree          Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  accessRules LessonAccess[]
+  unlocks     LessonUnlock[]
+  progress    LessonProgress[]
+
+  @@index([courseId, position])
+}
+
+model Enrollment {
+  id            String           @id @default(cuid())
+  userId        String
+  user          User             @relation("EnrollmentUser", fields: [userId], references: [id], onDelete: Cascade)
+  courseId      String
+  course        Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  status        EnrollmentStatus @default(PENDING)
+  note          String?
+  requestedAt   DateTime         @default(now())
+  confirmedAt   DateTime?
+  confirmedById String?
+  confirmedBy   User?            @relation("EnrollmentConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull)
+  revokedAt     DateTime?
+  updatedAt     DateTime         @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([status])
+}
+
+model LessonAccess {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    Lesson           @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  mode      LessonAccessMode
+  createdAt DateTime         @default(now())
+
+  @@unique([userId, lessonId])
+}
+
+model LessonUnlock {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId        String
+  lesson          Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  passwordVersion Int
+  unlockedAt      DateTime @default(now())
+
+  @@unique([userId, lessonId])
+}
+
+model LessonProgress {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId     String
+  lesson       Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  positionSec  Int      @default(0)
+  completed    Boolean  @default(false)
+  lastViewedAt DateTime @default(now())
+
+  @@unique([userId, lessonId])
+  @@index([userId, lastViewedAt])
+}
+
+model ActivityLog {
+  id           String       @id @default(cuid())
+  type         ActivityType
+  level        LogLevel     @default(INFO)
+  actorId      String?
+  actor        User?        @relation("LogActor", fields: [actorId], references: [id], onDelete: SetNull)
+  targetUserId String?
+  targetUser   User?        @relation("LogTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  /// Email на момент события — сохраняется даже после удаления аккаунта
+  email        String?
+  courseId     String?
+  lessonId     String?
+  ip           String?
+  userAgent    String?
+  message      String?
+  meta         Json?
+  createdAt    DateTime     @default(now())
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@index([level, createdAt])
+  @@index([actorId])
+  @@index([targetUserId])
+}
+
+/// Счётчики для ограничения частоты запросов (brute-force, попытки паролей).
+/// Хранятся в БД, поэтому работают и при нескольких экземплярах приложения.
+model RateLimit {
+  key          String    @id
+  count        Int       @default(0)
+  windowStart  DateTime  @default(now())
+  blockedUntil DateTime?
+}
+
+/// Единственная строка (id = 1) с правилами владельца платформы.
+model AppSettings {
+  id                     Int      @id @default(1)
+  maxSessionsPerUser     Int      @default(2)
+  lessonPasswordAttempts Int      @default(5)
+  lessonLockMinutes      Int      @default(30)
+  loginMaxAttempts       Int      @default(5)
+  loginLockMinutes       Int      @default(15)
+  requireEmailVerified   Boolean  @default(true)
+  updatedAt              DateTime @updatedAt
+}

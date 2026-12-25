@@ -1,0 +1,171 @@
+@import "tailwindcss";
+
+/* ─── Alik Frame design tokens ───────────────────────────────── */
+@theme {
+  --color-midnight: #0d1b2a;
+  --color-midnight-900: #08121d;
+  --color-midnight-700: #15283d;
+  --color-midnight-600: #1d3550;
+  --color-ivory: #f8f4ec;
+  --color-ivory-200: #ece5d8;
+  --color-ivory-300: #ddd3c2;
+  --color-rec: #e0312b;
+  --color-success: #7fc8a9;
+  --color-warning: #e9c46a;
+
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-unbounded), var(--font-manrope), ui-sans-serif, sans-serif;
+
+  --radius-glass: 1.5rem;
+
+  --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-fade-up: fade-up 0.9s var(--ease-premium) both;
+  --animate-rec: rec 2s ease-in-out infinite;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes rec {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.25;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-midnight font-sans text-ivory antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: var(--color-ivory);
+    color: var(--color-midnight);
+  }
+  :focus-visible {
+    outline: 1.5px solid var(--color-ivory);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* ─── Glass surfaces ─────────────────────────────────────────── */
+@utility glass {
+  background: linear-gradient(145deg, rgb(248 244 236 / 0.07), rgb(248 244 236 / 0.02));
+  border: 1px solid rgb(248 244 236 / 0.1);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow:
+    0 1px 0 0 rgb(248 244 236 / 0.06) inset,
+    0 24px 60px -30px rgb(0 0 0 / 0.6);
+}
+
+@utility glass-strong {
+  background: linear-gradient(145deg, rgb(21 40 61 / 0.85), rgb(13 27 42 / 0.75));
+  border: 1px solid rgb(248 244 236 / 0.12);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  box-shadow: 0 30px 80px -40px rgb(0 0 0 / 0.8);
+}
+
+/* glass for the ivory sections */
+@utility glass-light {
+  background: linear-gradient(145deg, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.4));
+  border: 1px solid rgb(13 27 42 / 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 24px 60px -36px rgb(13 27 42 / 0.35);
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+/* Fine grain to avoid flat banding on large dark gradients */
+@utility grain {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.05;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+}
+
+/* Native details/summary accordion */
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Range input used by the player */
+input[type="range"].af-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].af-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 9px;
+  background: linear-gradient(
+    to right,
+    var(--color-ivory) var(--fill, 0%),
+    rgb(248 244 236 / 0.25) var(--fill, 0%)
+  );
+}
+input[type="range"].af-range::-moz-range-track {
+  height: 3px;
+  border-radius: 9px;
+  background: rgb(248 244 236 / 0.25);
+}
+input[type="range"].af-range::-moz-range-progress {
+  height: 3px;
+  border-radius: 9px;
+  background: var(--color-ivory);
+}
+input[type="range"].af-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 12px;
+  width: 12px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--color-ivory);
+  box-shadow: 0 0 0 4px rgb(248 244 236 / 0.15);
+}
+input[type="range"].af-range::-moz-range-thumb {
+  height: 12px;
+  width: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-ivory);
+}
