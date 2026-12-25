@@ -1,4 +1,4 @@
-import { ArrowRight, Play } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { LinkButton } from "@/components/ui/button";
 import { landing } from "@/content/landing";
 
@@ -53,6 +53,22 @@ function Viewfinder() {
     <div className="relative mx-auto w-full max-w-md animate-fade-up [animation-delay:200ms] lg:max-w-none">
       <div className="glass relative aspect-[4/5] overflow-hidden rounded-[2.2rem] p-6">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_30%_20%,rgb(248_244_236/0.16),transparent_60%),linear-gradient(160deg,#1d3550_0%,#0d1b2a_70%)]" />
+        {/* Public promo clip: muted autoplay loop (browsers only autoplay without sound). Not a course video. */}
+        <video
+          aria-hidden
+          className="pointer-events-none absolute inset-0 size-full object-cover object-[50%_30%]"
+          src="/hero.mp4"
+          poster="/hero-poster.jpg"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          disablePictureInPicture
+          disableRemotePlayback
+        />
+        {/* soft shade so the viewfinder labels stay readable over the footage */}
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-midnight/45 via-transparent to-midnight/55" />
         {/* rule of thirds */}
         <div aria-hidden className="absolute inset-6 grid grid-cols-3 grid-rows-3">
           {Array.from({ length: 9 }).map((_, i) => (
@@ -69,11 +85,6 @@ function Viewfinder() {
               <span className="size-2 animate-rec rounded-full bg-rec" /> REC
             </span>
             <span className="font-mono">00:12:48:06</span>
-          </div>
-          <div className="grid place-items-center">
-            <a href="#program" aria-label="Смотреть программу" className="grid size-20 place-items-center rounded-full border border-ivory/30 bg-ivory/5 backdrop-blur-md transition duration-500 hover:scale-105 hover:bg-ivory hover:text-midnight">
-              <Play className="ml-1 size-7" strokeWidth={1.2} />
-            </a>
           </div>
           <div className="flex items-end justify-between px-3 pb-2 text-[10px] uppercase tracking-[0.2em] text-ivory/55">
             <span>4K · 24 fps</span>
